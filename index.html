@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>원고 검토 시스템</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --accent:#1D9E75;--accent-light:#E1F5EE;--accent-dark:#0F6E56;
+  --warn:#BA7517;--warn-light:#FAEEDA;--warn-dark:#633806;
+  --done-light:#EAF3DE;--done:#3B6D11;
+  --note-bg:#FFFBEB;--note-border:#EF9F27;
+  --bg:#F8F8F7;--surface:#fff;--border:#E5E5E3;
+  --text:#1A1A1A;--text-sub:#6B6B6B;--text-hint:#AEADA8;
+  --radius:8px;--radius-lg:12px;
+}
+body{font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.btn{padding:7px 14px;border-radius:var(--radius);border:1px solid var(--border);background:#fff;color:var(--text);font-size:13px;cursor:pointer;transition:background .12s;font-family:inherit}
+.btn:hover{background:#F0F0EE}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent-dark)}
+.btn-primary:hover{background:var(--accent-dark)}
+.btn-sm{padding:5px 11px;font-size:12px}
+.badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-reviewing{background:var(--accent-light);color:var(--accent-dark)}
+.badge-pending{background:var(--warn-light);color:var(--warn)}
+.badge-done{background:var(--done-light);color:var(--done)}
+.badge-draft{background:#F0F0EE;color:var(--text-sub)}
+.app{display:flex;flex-direction:column;min-height:100vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.topbar-brand{font-size:16px;font-weight:700;color:var(--accent-dark)}
+.topbar-sub{font-size:11px;color:var(--text-sub);margin-top:1px}
+.view-list{padding:20px}
+.list-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.list-header h2{font-size:15px;font-weight:600}
+.docs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.doc-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.doc-card:hover{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.doc-card.active-card{border-left:3px solid var(--accent)}
+.doc-card-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.doc-card-meta{font-size:11px;color:var(--text-sub);margin-bottom:10px}
+.reviewer-dots{display:flex;gap:3px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.rdot{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0}
+.rdot.done{background:var(--done-light);color:var(--done);border:2px solid #639922}
+.rdot.current{background:var(--accent-light);color:var(--accent-dark);border:2px solid var(--accent)}
+.rdot.pending{background:#F0F0EE;color:var(--text-hint);border:2px solid var(--border)}
+.rarrow{font-size:10px;color:var(--text-hint)}
+.progress-row{display:flex;align-items:center;gap:8px}
+.progress-track{flex:1;height:4px;background:#F0F0EE;border-radius:2px;overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px}
+.progress-label{font-size:11px;color:var(--text-sub);white-space:nowrap}
+.view-editor{display:none;flex-direction:column;flex:1}
+.editor-topbar{display:flex;align-items:center;gap:8px;padding:8px 16px;background:#fff;border-bottom:1px solid var(--border);flex-wrap:wrap;position:sticky;top:57px;z-index:90}
+.toolbar{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.tbsep{width:1px;height:20px;background:var(--border);margin:0 5px}
+.tbbtn{display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:var(--radius);border:1px solid transparent;background:transparent;color:var(--text);font-size:12px;cursor:pointer;transition:background .1s;font-family:inherit}
+.tbbtn:hover{background:#F0F0EE}
+.tbbtn.on{background:var(--accent-light);color:var(--accent-dark);border-color:var(--accent)}
+.tbbtn svg{width:14px;height:14px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.editor-workspace{display:flex;flex:1;min-height:calc(100vh - 115px)}
+.paper-wrap{flex:1;background:var(--bg);overflow-y:auto;padding:28px 20px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.paper{background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:48px 60px;width:100%;max-width:720px;position:relative;min-height:600px}
+@media(max-width:600px){.paper{padding:24px 18px}}
+.paper-title-input{width:100%;border:none;outline:none;font-size:22px;font-weight:700;color:var(--text);background:transparent;padding-bottom:14px;border-bottom:1px solid var(--border);margin-bottom:24px;font-family:inherit}
+.paper-title-input::placeholder{color:var(--text-hint)}
+.doc-editor{outline:none;font-size:15px;line-height:2;color:var(--text);min-height:440px;word-break:break-word}
+.doc-editor p{margin-bottom:.7rem}
+.inline-note{background:#FEF3C7;border-radius:2px;border-bottom:2px solid #F59E0B;cursor:pointer;transition:background .12s}
+.inline-note:hover{background:#FDE68A}
+.note-tooltip{display:none;position:absolute;z-index:200;background:#fff;border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px;width:230px;box-shadow:0 4px 16px rgba(0,0,0,.10)}
+.note-tooltip.show{display:block}
+.nt-author{font-size:11px;font-weight:700;color:var(--accent-dark);margin-bottom:4px}
+.nt-text{font-size:13px;color:var(--text);line-height:1.55}
+.nt-time{font-size:10px;color:var(--text-sub);margin-top:5px}
+.nt-del{margin-top:8px;font-size:11px;color:var(--text-sub);cursor:pointer;background:none;border:none;padding:0;text-decoration:underline;display:block}
+.note-input-bar{display:none;align-items:center;gap:8px;padding:10px 16px;background:var(--note-bg);border-top:1px solid var(--note-border)}
+.note-input-bar.show{display:flex}
+.note-input-bar input{border:1px solid var(--border);border-radius:var(--radius);padding:6px 10px;font-size:13px;background:#fff;color:var(--text);font-family:inherit}
+.side-panel{width:270px;border-left:1px solid var(--border);display:flex;flex-direction:column;background:#fff;flex-shrink:0;transition:width .2s,opacity .2s;overflow:hidden}
+.side-panel.closed{width:0;border-left:none;opacity:0}
+.stabs{display:flex;border-bottom:1px solid var(--border)}
+.stab{flex:1;padding:9px 2px;font-size:11px;font-weight:600;text-align:center;cursor:pointer;border:none;background:none;color:var(--text-sub);border-bottom:2px solid transparent;transition:color .1s;font-family:inherit}
+.stab.on{color:var(--accent-dark);border-bottom:2px solid var(--accent)}
+.scontent{flex:1;overflow-y:auto;padding:12px}
+.slabel{font-size:10px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px}
+.rev-step{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)}
+.rev-step:last-child{border-bottom:none}
+.rev-info{flex:1}
+.rev-name{font-size:13px;font-weight:600;color:var(--text)}
+.rev-status{font-size:11px;color:var(--text-sub)}
+.snote-item{padding:9px 10px;border-radius:var(--radius);border:1px solid var(--note-border);background:var(--note-bg);margin-bottom:7px;cursor:pointer}
+.snote-item:hover{background:#FDE68A}
+.snote-author{font-size:11px;font-weight:700;color:var(--warn-dark)}
+.snote-text{font-size:12px;color:var(--text);margin-top:3px;line-height:1.45}
+.snote-excerpt{font-size:10px;color:var(--warn);margin-top:3px;font-style:italic}
+.sver-item{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid var(--border)}
+.sver-item:last-child{border-bottom:none}
+.ver-tag{font-size:10px;background:#F0F0EE;color:var(--text-sub);padding:2px 7px;border-radius:9px;flex-shrink:0;font-weight:600}
+.sver-info{flex:1}
+.sver-name{font-size:12px;color:var(--text)}
+.sver-date{font-size:10px;color:var(--text-sub)}
+.ai-box{padding:12px;display:flex;flex-direction:column;gap:8px}
+.ai-modes{display:flex;gap:4px;flex-wrap:wrap}
+.ai-mode{padding:4px 10px;border-radius:10px;font-size:11px;font-weight:600;border:1px solid var(--border);background:transparent;cursor:pointer;color:var(--text-sub);transition:all .1s;font-family:inherit}
+.ai-mode.on{background:var(--accent-light);color:var(--accent-dark);border-color:var(--accent)}
+.ai-box textarea{width:100%;border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:12px;font-family:inherit;min-height:72px;background:#fff;color:var(--text);resize:vertical}
+.ai-result-box{background:#F8F8F7;border:1px solid var(--border);border-radius:var(--radius);padding:10px;font-size:12px;line-height:1.7;color:var(--text);max-height:200px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;display:none}
+.ai-result-box.show{display:block}
+.ai-actions{display:none;gap:5px}
+.ai-actions.show{display:flex}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ai-hint{font-size:10px;color:var(--text-sub);line-height:1.6}
+.api-key-bar{display:flex;align-items:center;gap:8px;padding:9px 16px;background:#FEF3C7;border-bottom:1px solid #F59E0B;font-size:12px;color:#92400E;flex-wrap:wrap}
+.api-key-bar input{border:1px solid #F59E0B;border-radius:var(--radius);padding:5px 9px;font-size:12px;font-family:monospace;background:#fff;color:var(--text);flex:1;min-width:180px}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:500;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:var(--radius-lg);border:1px solid var(--border);padding:24px;width:90%;max-width:440px;display:flex;flex-direction:column;gap:14px;box-shadow:0 8px 32px rgba(0,0,0,.12)}
+.modal h3{font-size:16px;font-weight:700}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group label{font-size:11px;font-weight:600;color:var(--text-sub)}
+.form-group input{border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:13px;font-family:inherit;background:#fff;color:var(--text)}
+.form-group input:focus{outline:none;border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="api-key-bar" id="api-key-bar">
+  <span>⚙ AI 기능 사용을 위해 Anthropic API 키를 입력하세요 (이 기기 로컬에만 저장됩니다)</span>
+  <input type="password" id="api-key-input" placeholder="sk-ant-api03-...">
+  <button class="btn btn-sm btn-primary" onclick="saveApiKey()">저장</button>
+  <button class="btn btn-sm" onclick="document.getElementById('api-key-bar').style.display='none'">닫기</button>
+</div>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-brand">원고 검토 시스템</div>
+    <div class="topbar-sub">전문가 순환 검토 플랫폼</div>
+  </div>
+  <button class="btn btn-primary btn-sm" onclick="showNew()">+ 원고 등록</button>
+</div>
+
+<div class="view-list" id="view-list">
+  <div class="list-header"><h2>전체 원고</h2></div>
+  <div class="docs-grid" id="docs-grid"></div>
+</div>
+
+<div class="view-editor" id="view-editor">
+  <div class="editor-topbar">
+    <button class="btn btn-sm" onclick="backToList()">← 목록</button>
+    <div style="flex:1;min-width:0"><div id="ed-doc-title" style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div></div>
+    <span id="ed-status-badge"></span>
+    <div class="toolbar">
+      <button class="tbbtn" onclick="fmt('bold')" title="굵게"><svg viewBox="0 0 14 14"><path d="M4 3h4a2 2 0 010 4H4zm0 4h4.5a2 2 0 010 4H4z" fill="currentColor" stroke="none"/></svg></button>
+      <button class="tbbtn" onclick="fmt('italic')" title="기울임"><svg viewBox="0 0 14 14"><line x1="5" y1="3" x2="9" y2="3"/><line x1="5" y1="11" x2="9" y2="11"/><line x1="8" y1="3" x2="6" y2="11"/></svg></button>
+      <button class="tbbtn" onclick="fmt('underline')" title="밑줄"><svg viewBox="0 0 14 14"><path d="M4 3v5a3 3 0 006 0V3"/><line x1="3" y1="12" x2="11" y2="12"/></svg></button>
+      <div class="tbsep"></div>
+      <button class="tbbtn" id="note-toggle" onclick="toggleNoteMode()" title="메모 모드 켜기/끄기">
+        <svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="2"/><line x1="4.5" y1="5" x2="9.5" y2="5"/><line x1="4.5" y1="7.5" x2="7.5" y2="7.5"/></svg>메모
+      </button>
+      <div class="tbsep"></div>
+      <button class="tbbtn" onclick="saveVersion()" title="버전 저장">
+        <svg viewBox="0 0 14 14"><path d="M7 2v8M4 7l3 3 3-3"/><line x1="3" y1="12" x2="11" y2="12"/></svg>버전 저장
+      </button>
+      <button class="tbbtn" onclick="completeReview()" title="검토 완료 처리">
+        <svg viewBox="0 0 14 14"><path d="M2 7.5l3.5 3.5 6.5-6.5"/></svg>검토 완료
+      </button>
+      <div class="tbsep"></div>
+      <button class="tbbtn" onclick="togglePanel()" title="패널 열기/닫기">
+        <svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="1.5"/><line x1="9.5" y1="2" x2="9.5" y2="12"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="editor-workspace">
+    <div class="paper-wrap">
+      <div class="paper" id="paper">
+        <input class="paper-title-input" id="paper-title-input" placeholder="문서 제목을 입력하세요">
+        <div class="doc-editor" id="doc-editor" contenteditable="true" spellcheck="false"></div>
+        <div id="note-tooltip" class="note-tooltip"></div>
+      </div>
+      <div class="note-input-bar" id="note-input-bar">
+        <input id="note-name" placeholder="이름" style="width:90px;flex-shrink:0">
+        <input id="note-content" placeholder="메모 내용을 입력하세요..." style="flex:1">
+        <button class="btn btn-primary btn-sm" onclick="submitNote()">추가</button>
+        <button class="btn btn-sm" onclick="cancelNote()">취소</button>
+      </div>
+    </div>
+    <div class="side-panel" id="side-panel">
+      <div class="stabs">
+        <button class="stab on" onclick="switchTab('review',this)">검토</button>
+        <button class="stab" onclick="switchTab('notes',this)">메모</button>
+        <button class="stab" onclick="switchTab('ver',this)">버전</button>
+        <button class="stab" onclick="switchTab('ai',this)">AI</button>
+      </div>
+      <div id="tab-review" class="scontent">
+        <div class="slabel">검토 순서</div>
+        <div id="reviewer-chain"></div>
+        <div id="review-action" style="margin-top:12px"></div>
+      </div>
+      <div id="tab-notes" class="scontent" style="display:none">
+        <div class="slabel">문서 메모</div>
+        <div id="notes-list"></div>
+      </div>
+      <div id="tab-ver" class="scontent" style="display:none">
+        <div class="slabel">버전 이력</div>
+        <div id="ver-list"></div>
+      </div>
+      <div id="tab-ai" class="scontent" style="display:none;padding:0">
+        <div class="ai-box">
+          <div class="slabel">AI 초안 / 보완</div>
+          <div class="ai-modes">
+            <button class="ai-mode on" onclick="setAIMode('draft',this)">새 초안</button>
+            <button class="ai-mode" onclick="setAIMode('refine',this)">보완</button>
+            <button class="ai-mode" onclick="setAIMode('summarize',this)">요약</button>
+          </div>
+          <textarea id="ai-prompt" placeholder="주제나 지시사항을 입력하세요..."></textarea>
+          <button class="btn btn-primary" style="width:100%" onclick="runAI()">AI 생성</button>
+          <div class="ai-result-box" id="ai-result-box"></div>
+          <div class="ai-actions" id="ai-actions">
+            <button class="btn btn-primary btn-sm" style="flex:1" onclick="applyAI()">문서에 삽입</button>
+            <button class="btn btn-sm" onclick="discardAI()">취소</button>
+          </div>
+          <p class="ai-hint" style="margin-top:4px">텍스트를 선택한 후 "보완" 또는 "요약"을 누르면 해당 부분을 AI가 처리합니다.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div class="modal-overlay" id="new-modal">
+  <div class="modal">
+    <h3>새 원고 등록</h3>
+    <div class="form-group"><label>원고 제목</label><input id="new-title" placeholder="예: 2025년 하반기 보고서"></div>
+    <div class="form-group"><label>작성자</label><input id="new-author" placeholder="이름"></div>
+    <div class="form-group">
+      <label>검토자 순서</label>
+      <div id="new-reviewers-list" style="display:flex;flex-direction:column;gap:6px"></div>
+      <button class="btn btn-sm" onclick="addReviewerRow()" style="margin-top:5px;width:fit-content">+ 검토자 추가</button>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-sm" onclick="closeNew()">취소</button>
+      <button class="btn btn-primary btn-sm" onclick="submitNew()">등록</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let docs=[
+  {id:'d1',title:'2025년 상반기 연구 보고서',author:'김연구',created:'06.10',
+   reviewers:[{name:'박편집',status:'done',at:'06.12'},{name:'이검토',status:'current'},{name:'최승인',status:'pending'}],
+   content:'<p>본 보고서는 2025년 상반기 동안 수행된 주요 연구 활동 및 성과를 정리한 문서입니다. 각 분야별 진행 현황과 향후 계획을 포함합니다.</p><p>1장에서는 연구 배경 및 목적을 서술하며, 기존 선행 연구와의 차별점을 명확히 기술하고자 합니다. 특히 데이터 수집 방법론에 있어 이전 연구와의 비교 분석이 필요합니다.</p><p>2장은 연구 방법론 파트로, 정량적 분석과 정성적 분석을 병행하였습니다. 표본 크기는 총 1,240명으로 구성되었으며, 설문 응답률은 78.3%를 기록하였습니다.</p>',
+   notes:[{id:'n1',author:'박편집',text:'통계 수치 재확인 필요합니다.',time:'06.12 14:23',excerpt:'표본 크기는 총 1,240명'},{id:'n2',author:'이검토',text:'선행 연구 인용 출처를 명기해 주세요.',time:'06.14 09:45',excerpt:'기존 선행 연구와의 차별점'}],
+   versions:[{ver:'v1.0',name:'최초 원고',date:'06.10',by:'김연구'},{ver:'v1.1',name:'1차 수정본',date:'06.13',by:'박편집'}]},
+  {id:'d2',title:'정책 제안서 초안',author:'최정책',created:'06.15',
+   reviewers:[{name:'김자문',status:'done',at:'06.16'},{name:'이자문',status:'done',at:'06.17'},{name:'박부장',status:'done',at:'06.18'}],
+   content:'<p>본 정책 제안서는 2025년 하반기 시행 예정인 신규 정책의 기본 방향과 실행 계획을 담고 있습니다.</p><p>주요 목표는 행정 효율화와 시민 서비스 품질 향상이며, 예산 규모는 총 45억 원으로 편성되었습니다.</p>',
+   notes:[{id:'n3',author:'김자문',text:'예산 근거 자료를 보강해 주세요.',time:'06.16 11:00',excerpt:'예산 규모는 총 45억 원'}],
+   versions:[{ver:'v1.0',name:'초안',date:'06.15',by:'최정책'},{ver:'v2.0',name:'최종본',date:'06.18',by:'최정책'}]},
+  {id:'d3',title:'학술지 투고 논문',author:'정교수',created:'06.20',
+   reviewers:[{name:'A검토자',status:'pending'},{name:'B검토자',status:'pending'}],
+   content:'<p>이 논문은 최신 머신러닝 기법을 활용한 자연어 처리 연구의 성과를 보고합니다.</p>',
+   notes:[],versions:[{ver:'v1.0',name:'원본',date:'06.20',by:'정교수'}]}
+];
+let currentDocId=null,noteMode=false,pendingRange=null,aiMode='draft',lastAIText='',panelOpen=true,reviewerRowCount=0;
+
+function uid(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
+function todayStr(){const d=new Date();return (d.getMonth()+1).toString().padStart(2,'0')+'.'+(d.getDate()).toString().padStart(2,'0')}
+function nowStr(){const d=new Date();return todayStr()+' '+d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0')}
+function getStatus(doc){if(doc.reviewers.every(r=>r.status==='done'))return 'done';if(doc.reviewers.some(r=>r.status==='current'))return 'reviewing';if(doc.reviewers.every(r=>r.status==='pending'))return 'draft';return 'pending'}
+function statusBadge(st){return {done:['badge-done','검토 완료'],reviewing:['badge-reviewing','검토 중'],pending:['badge-pending','검토 대기'],draft:['badge-draft','준비 중']}[st]||['badge-draft','준비 중']}
+
+function saveApiKey(){const k=document.getElementById('api-key-input').value.trim();if(!k){alert('API 키를 입력해 주세요.');return}localStorage.setItem('anthropic_api_key',k);document.getElementById('api-key-bar').style.display='none';alert('저장되었습니다. 이 기기에만 저장됩니다.')}
+function getApiKey(){return localStorage.getItem('anthropic_api_key')||''}
+
+window.addEventListener('load',()=>{if(getApiKey())document.getElementById('api-key-bar').style.display='none';renderList()});
+
+function renderList(){
+  const g=document.getElementById('docs-grid');
+  if(!docs.length){g.innerHTML='<p style="color:#999;font-size:13px">등록된 원고가 없습니다.</p>';return}
+  g.innerHTML=docs.map(doc=>{
+    const st=getStatus(doc);const [bc,bl]=statusBadge(st);
+    const done=doc.reviewers.filter(r=>r.status==='done').length,total=doc.reviewers.length;
+    const pct=total?Math.round(done/total*100):0;
+    const chain=doc.reviewers.map((r,i)=>(i>0?'<span class="rarrow">→</span>':'')+`<div class="rdot ${r.status==='done'?'done':r.status==='current'?'current':'pending'}" title="${r.name}">${r.name.slice(0,2)}</div>`).join('');
+    return `<div class="doc-card${st==='reviewing'?' active-card':''}" onclick="openDoc('${doc.id}')">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:4px"><div class="doc-card-title">${doc.title}</div><span class="badge ${bc}">${bl}</span></div>
+      <div class="doc-card-meta">작성자: ${doc.author} · ${doc.created}</div>
+      <div class="reviewer-dots">${chain}</div>
+      <div class="progress-row"><div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div><span class="progress-label">${done}/${total} 완료</span></div>
+    </div>`;
+  }).join('');
+}
+
+function openDoc(id){
+  currentDocId=id;const doc=docs.find(d=>d.id===id);
+  document.getElementById('view-list').style.display='none';
+  document.getElementById('view-editor').style.display='flex';
+  document.getElementById('ed-doc-title').textContent=doc.title;
+  const [bc,bl]=statusBadge(getStatus(doc));
+  document.getElementById('ed-status-badge').innerHTML=`<span class="badge ${bc}">${bl}</span>`;
+  document.getElementById('paper-title-input').value=doc.title;
+  document.getElementById('doc-editor').innerHTML=doc.content||'<p><br></p>';
+  applyNoteHighlights(doc);renderReviewerChain(doc);renderNotesList(doc);renderVerList(doc);
+}
+
+function applyNoteHighlights(doc){
+  const editor=document.getElementById('doc-editor');
+  doc.notes.forEach(note=>{
+    if(!note.excerpt||editor.innerHTML.includes('data-note-id="'+note.id+'"'))return;
+    const esc=note.excerpt.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    editor.innerHTML=editor.innerHTML.replace(new RegExp('('+esc+')'),'<span class="inline-note" data-note-id="'+note.id+'">$1</span>');
+  });
+  editor.querySelectorAll('.inline-note').forEach(el=>{el.onclick=function(e){showNoteTooltip(this.dataset.noteId,e)}});
+}
+
+function backToList(){
+  const doc=docs.find(d=>d.id===currentDocId);
+  if(doc){doc.title=document.getElementById('paper-title-input').value||doc.title;doc.content=document.getElementById('doc-editor').innerHTML}
+  currentDocId=null;noteMode=false;
+  document.getElementById('note-toggle').classList.remove('on');
+  document.getElementById('note-input-bar').classList.remove('show');
+  document.getElementById('note-tooltip').classList.remove('show');
+  document.getElementById('view-editor').style.display='none';
+  document.getElementById('view-list').style.display='block';
+  renderList();
+}
+
+function renderReviewerChain(doc){
+  document.getElementById('reviewer-chain').innerHTML=doc.reviewers.map(r=>{
+    const cls=r.status==='done'?'done':r.status==='current'?'current':'pending';
+    const lbl=r.status==='done'?'완료 '+r.at:r.status==='current'?'검토 중':'대기 중';
+    return `<div class="rev-step"><div class="rdot ${cls}" style="width:28px;height:28px;font-size:11px;font-weight:600">${r.name.slice(0,2)}</div><div class="rev-info"><div class="rev-name">${r.name}</div><div class="rev-status">${lbl}</div></div></div>`;
+  }).join('');
+  const cur=doc.reviewers.find(r=>r.status==='current');
+  const act=document.getElementById('review-action');
+  if(cur) act.innerHTML=`<div style="font-size:12px;color:#666;margin-bottom:7px">현재: <strong style="color:var(--accent-dark)">${cur.name}</strong></div><button class="btn btn-primary btn-sm" style="width:100%" onclick="completeReview()">✓ 검토 완료 처리</button>`;
+  else if(doc.reviewers.every(r=>r.status==='done')) act.innerHTML=`<div style="font-size:12px;color:var(--done);font-weight:600">모든 검토가 완료되었습니다.</div>`;
+  else act.innerHTML=`<button class="btn btn-primary btn-sm" style="width:100%" onclick="startReview()">검토 시작</button>`;
+}
+
+function completeReview(){
+  const doc=docs.find(d=>d.id===currentDocId);
+  const idx=doc.reviewers.findIndex(r=>r.status==='current');
+  if(idx===-1){alert('현재 검토 중인 검토자가 없습니다.');return}
+  doc.reviewers[idx].status='done';doc.reviewers[idx].at=todayStr();
+  if(idx+1<doc.reviewers.length)doc.reviewers[idx+1].status='current';
+  const [bc,bl]=statusBadge(getStatus(doc));
+  document.getElementById('ed-status-badge').innerHTML=`<span class="badge ${bc}">${bl}</span>`;
+  renderReviewerChain(doc);
+}
+function startReview(){const doc=docs.find(d=>d.id===currentDocId);if(doc.reviewers.length)doc.reviewers[0].status='current';renderReviewerChain(doc);const [bc,bl]=statusBadge(getStatus(doc));document.getElementById('ed-status-badge').innerHTML=`<span class="badge ${bc}">${bl}</span>`}
+
+function toggleNoteMode(){noteMode=!noteMode;document.getElementById('note-toggle').classList.toggle('on',noteMode);if(!noteMode){document.getElementById('note-input-bar').classList.remove('show');pendingRange=null}}
+document.addEventListener('mouseup',function(e){
+  if(!noteMode||e.target.closest('#note-input-bar'))return;
+  const sel=window.getSelection();if(!sel||sel.isCollapsed||!sel.toString().trim())return;
+  const editor=document.getElementById('doc-editor');if(!editor.contains(sel.anchorNode))return;
+  pendingRange=sel.getRangeAt(0).cloneRange();
+  document.getElementById('note-input-bar').classList.add('show');
+  setTimeout(()=>document.getElementById('note-name').focus(),50);
+});
+function submitNote(){
+  const doc=docs.find(d=>d.id===currentDocId);
+  const name=document.getElementById('note-name').value.trim(),content=document.getElementById('note-content').value.trim();
+  if(!name||!content){alert('이름과 메모 내용을 입력해 주세요.');return}
+  const excerpt=pendingRange?pendingRange.toString().trim().slice(0,40):'',noteId=uid();
+  doc.notes.push({id:noteId,author:name,text:content,time:nowStr(),excerpt});
+  if(pendingRange&&excerpt){try{const span=document.createElement('span');span.className='inline-note';span.dataset.noteId=noteId;span.onclick=function(e){showNoteTooltip(noteId,e)};pendingRange.surroundContents(span)}catch(e){}}
+  pendingRange=null;document.getElementById('note-name').value='';document.getElementById('note-content').value='';document.getElementById('note-input-bar').classList.remove('show');renderNotesList(doc);
+}
+function cancelNote(){pendingRange=null;document.getElementById('note-input-bar').classList.remove('show')}
+function showNoteTooltip(noteId,e){
+  const doc=docs.find(d=>d.id===currentDocId),note=doc.notes.find(n=>n.id===noteId);if(!note)return;
+  const tt=document.getElementById('note-tooltip');
+  tt.innerHTML=`<div class="nt-author">${note.author}</div><div class="nt-text">${note.text}</div><div class="nt-time">${note.time}</div><button class="nt-del" onclick="deleteNote('${noteId}')">메모 삭제</button>`;
+  const pr=document.getElementById('paper').getBoundingClientRect(),er=e.target.getBoundingClientRect(),pw=document.getElementById('paper-wrap');
+  tt.style.top=(er.bottom-pr.top+pw.scrollTop+6)+'px';tt.style.left=Math.min(Math.max(er.left-pr.left,0),pr.width-240)+'px';tt.classList.add('show');e.stopPropagation();
+}
+document.addEventListener('click',function(e){const tt=document.getElementById('note-tooltip');if(tt&&!tt.contains(e.target)&&!e.target.closest('.inline-note'))tt.classList.remove('show')});
+function deleteNote(noteId){const doc=docs.find(d=>d.id===currentDocId);doc.notes=doc.notes.filter(n=>n.id!==noteId);const s=document.querySelector('[data-note-id="'+noteId+'"]');if(s)s.replaceWith(document.createTextNode(s.textContent));document.getElementById('note-tooltip').classList.remove('show');renderNotesList(doc)}
+function renderNotesList(doc){const el=document.getElementById('notes-list');if(!doc.notes.length){el.innerHTML='<p style="font-size:12px;color:#999">메모 없음</p>';return}el.innerHTML=doc.notes.map(n=>`<div class="snote-item" onclick="scrollToNote('${n.id}')"><div class="snote-author">${n.author} <span style="font-weight:400;color:var(--warn)">${n.time}</span></div><div class="snote-text">${n.text}</div>${n.excerpt?`<div class="snote-excerpt">"${n.excerpt}"</div>`:''}</div>`).join('')}
+function scrollToNote(noteId){const s=document.querySelector('[data-note-id="'+noteId+'"]');if(s){s.scrollIntoView({behavior:'smooth',block:'center'});s.click()}}
+
+function renderVerList(doc){document.getElementById('ver-list').innerHTML=doc.versions.slice().reverse().map(v=>`<div class="sver-item"><span class="ver-tag">${v.ver}</span><div class="sver-info"><div class="sver-name">${v.name}</div><div class="sver-date">${v.by} · ${v.date}</div></div></div>`).join('')}
+function saveVersion(){const doc=docs.find(d=>d.id===currentDocId);const name=prompt('버전 이름을 입력하세요\n예: 2차 수정본');if(!name)return;const who=prompt('저장자 이름')||'미상';doc.content=document.getElementById('doc-editor').innerHTML;doc.versions.push({ver:'v'+(doc.versions.length+1)+'.0',name,date:todayStr(),by:who});renderVerList(doc);switchTab('ver',document.querySelectorAll('.stab')[2]);alert('버전이 저장되었습니다.')}
+
+function setAIMode(mode,btn){aiMode=mode;document.querySelectorAll('.ai-mode').forEach(b=>b.classList.remove('on'));btn.classList.add('on')}
+async function runAI(){
+  const apiKey=getApiKey();
+  if(!apiKey){alert('API 키가 없습니다.\n상단의 API 키 설정 바에서 먼저 키를 저장해 주세요.');document.getElementById('api-key-bar').style.display='flex';return}
+  const prompt=document.getElementById('ai-prompt').value.trim();
+  const sel=window.getSelection(),selectedText=sel&&!sel.isCollapsed?sel.toString().trim():'';
+  const resultBox=document.getElementById('ai-result-box'),actions=document.getElementById('ai-actions');
+  let userMsg='';
+  if(aiMode==='draft'){if(!prompt){alert('주제나 조건을 입력해 주세요.');return}userMsg=`다음 주제/조건으로 전문적인 원고 초안을 한국어로 작성해 주세요. 3~4개 단락 분량으로 작성하세요.\n\n조건: ${prompt}`}
+  else if(aiMode==='refine'){if(!selectedText){alert('편집기에서 보완할 텍스트를 선택해 주세요.');return}userMsg=`다음 글을 더 명확하고 전문적으로 보완해 주세요. 원본의 의미와 분량을 유지하면서 문장을 다듬어 주세요.\n\n원본:\n${selectedText}${prompt?'\n\n추가 지시: '+prompt:''}`}
+  else if(aiMode==='summarize'){if(!selectedText){alert('편집기에서 요약할 텍스트를 선택해 주세요.');return}userMsg=`다음 글을 2~3문장으로 핵심만 요약해 주세요.\n\n${selectedText}`}
+  resultBox.innerHTML='<span class="spinner"></span> AI가 작성 중입니다...';resultBox.classList.add('show');actions.classList.remove('show');
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:userMsg}]})});
+    const data=await res.json();
+    if(data.error){resultBox.textContent='오류: '+data.error.message;return}
+    lastAIText=data.content.map(c=>c.text||'').join('');resultBox.textContent=lastAIText;actions.classList.add('show');
+  }catch(err){resultBox.textContent='오류가 발생했습니다. API 키를 확인해 주세요.\n'+err.message}
+}
+function applyAI(){
+  if(!lastAIText)return;
+  const editor=document.getElementById('doc-editor'),sel=window.getSelection();
+  if(sel&&!sel.isCollapsed&&editor.contains(sel.anchorNode)&&(aiMode==='refine'||aiMode==='summarize')){
+    const range=sel.getRangeAt(0);range.deleteContents();
+    const frag=document.createDocumentFragment();lastAIText.split('\n').filter(l=>l.trim()).forEach(line=>{const p=document.createElement('p');p.textContent=line;frag.appendChild(p)});range.insertNode(frag);
+  }else{lastAIText.split('\n').filter(l=>l.trim()).forEach(line=>{const p=document.createElement('p');p.textContent=line;editor.appendChild(p)});editor.lastElementChild&&editor.lastElementChild.scrollIntoView({behavior:'smooth',block:'end'})}
+  document.getElementById('ai-result-box').classList.remove('show');document.getElementById('ai-actions').classList.remove('show');lastAIText='';document.getElementById('ai-prompt').value='';
+}
+function discardAI(){lastAIText='';document.getElementById('ai-result-box').classList.remove('show');document.getElementById('ai-actions').classList.remove('show')}
+
+function togglePanel(){panelOpen=!panelOpen;document.getElementById('side-panel').classList.toggle('closed',!panelOpen)}
+function switchTab(name,btn){document.querySelectorAll('.stab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');['review','notes','ver','ai'].forEach(t=>{const el=document.getElementById('tab-'+t);if(el)el.style.display=t===name?'block':'none'})}
+function fmt(cmd){document.execCommand(cmd,false,null)}
+
+function showNew(){reviewerRowCount=0;document.getElementById('new-title').value='';document.getElementById('new-author').value='';document.getElementById('new-reviewers-list').innerHTML='';addReviewerRow();addReviewerRow();document.getElementById('new-modal').classList.add('open')}
+function closeNew(){document.getElementById('new-modal').classList.remove('open')}
+function addReviewerRow(){reviewerRowCount++;const div=document.createElement('div');div.style.cssText='display:flex;gap:6px;align-items:center';div.innerHTML=`<span style="font-size:11px;color:#999;min-width:18px;text-align:center">${reviewerRowCount}</span><input placeholder="검토자 이름" style="flex:1;border:1px solid var(--border);border-radius:var(--radius);padding:6px 9px;font-size:13px;font-family:inherit"><button class="btn btn-sm" onclick="this.parentNode.remove()" style="flex-shrink:0">✕</button>`;document.getElementById('new-reviewers-list').appendChild(div)}
+function submitNew(){const title=document.getElementById('new-title').value.trim(),author=document.getElementById('new-author').value.trim();if(!title||!author){alert('제목과 작성자를 입력해 주세요.');return}const inputs=document.querySelectorAll('#new-reviewers-list input');const reviewers=[...inputs].map(i=>i.value.trim()).filter(Boolean).map(n=>({name:n,status:'pending'}));if(!reviewers.length){alert('검토자를 한 명 이상 추가해 주세요.');return}docs.push({id:'d'+Date.now(),title,author,created:todayStr(),reviewers,content:'<p><br></p>',notes:[],versions:[{ver:'v1.0',name:'최초 원고',date:todayStr(),by:author}]});closeNew();renderList()}
+document.getElementById('new-modal').addEventListener('click',function(e){if(e.target===this)closeNew()});
+</script>
+</body>
+</html>
